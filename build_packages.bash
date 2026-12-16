@@ -3,16 +3,16 @@ set -euo pipefail
 
 # ==============================================================================
 # build-packages.sh
-# Builds .deb (Debian/Ubuntu), .rpm (Fedora/RHEL/openSUSE), and .pkg.tar.zst (Arch)
-# for systemd-gui, including Tkinter, Polkit, systemd, and XWayland dependencies.
+# Builds .deb (Debian/Ubuntu/Mint), .rpm (Fedora/RHEL/openSUSE), and
+# .pkg.tar.zst (Arch) packages for systemd-gui.
 # ==============================================================================
 
 APP_NAME="systemd-gui"
 APP_VERSION="${APP_VERSION:-1.0.0}"
 APP_RELEASE="${APP_RELEASE:-1}"
-MAINTAINER="${MAINTAINER:-Systemd GUI Maintainer <maintainer@example.com>}"
+MAINTAINER="${MAINTAINER:-abdelrahimpc-pixel <abdelrahimpc-pixel@users.noreply.github.com>}"
 DESCRIPTION="Simple GUI manager for systemd services and timers"
-HOMEPAGE="https://example.com/systemd-gui"
+HOMEPAGE="${HOMEPAGE:-https://github.com/abdelrahimpc-pixel/systemd-simple-manager-GUI-}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="${SRC_DIR:-$SCRIPT_DIR}"
@@ -26,7 +26,7 @@ trap cleanup EXIT
 
 if [[ ! -f "$SRC_DIR/main.py" ]]; then
     echo "Error: main.py not found in SRC_DIR ($SRC_DIR)." >&2
-    echo "Run this script from inside the systemd-gui directory or set SRC_DIR=/path/to/systemd-gui." >&2
+    echo "Run this script from inside the project directory or set SRC_DIR=/path/to/project." >&2
     exit 1
 fi
 
@@ -41,28 +41,28 @@ mkdir -p \
     "$STAGE_DIR/usr/bin" \
     "$STAGE_DIR/usr/share/applications"
 
-for item in main.py core gui utils; do
+for item in main.py core gui utils LICENSE; do
     if [[ -e "$SRC_DIR/$item" ]]; then
         cp -r "$SRC_DIR/$item" "$STAGE_DIR/opt/$APP_NAME/"
     fi
 done
 find "$STAGE_DIR/opt/$APP_NAME" -name "__pycache__" -type d -exec rm -rf {} +
 
-cat > "$STAGE_DIR/usr/bin/$APP_NAME" <<'EOF'
+cat > "$STAGE_DIR/usr/bin/$APP_NAME" <<EOF
 #!/usr/bin/env bash
 # Ensure XWayland / X11 display backend works cleanly for Tkinter under Wayland
-if [[ -n "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]]; then
+if [[ -n "\${WAYLAND_DISPLAY:-}" && -z "\${DISPLAY:-}" ]]; then
     export DISPLAY=":0"
 fi
-exec python3 /opt/systemd-gui/main.py "$@"
+exec python3 "/opt/$APP_NAME/main.py" "\$@"
 EOF
 chmod 0755 "$STAGE_DIR/usr/bin/$APP_NAME"
 
-cat > "$STAGE_DIR/usr/share/applications/$APP_NAME.desktop" <<'EOF'
+cat > "$STAGE_DIR/usr/share/applications/$APP_NAME.desktop" <<EOF
 [Desktop Entry]
 Name=Systemd Simple Manager
 Comment=Manage systemd services and timers
-Exec=/usr/bin/systemd-gui
+Exec=/usr/bin/$APP_NAME
 Icon=utilities-system-monitor
 Terminal=false
 Type=Application
@@ -75,21 +75,22 @@ chmod 0644 "$STAGE_DIR/usr/share/applications/$APP_NAME.desktop"
 # 2. Build .deb (Debian / Ubuntu / Mint / Pop!_OS)
 # ------------------------------------------------------------------------------
 build_deb() {
-    if ! command -v dpkg-deb >/dev/null 2>&1; then
-        echo "[SKIP] .deb: 'dpkg-deb' not found."
-        return 1
-    fi
+    if command -v dpkg-deb >/dev/null 2>&1; then
+        local deb_root="$BUILD_ROOT/deb"
+        mkdir -p "$deb_root/DEBIAN"
+        chmod 0755 "$deb_root/DEBIAN"
+        cp -a "$STAGE_DIR/." "$deb_root/"
 
-    local deb_root="$BUILD_ROOT/deb"
-    mkdir -p "$deb_root/DEBIAN"
-    cp -a "$STAGE_DIR/." "$deb_root/"
+        local installed_size
+        installed_size="$(du -ks "$STAGE_DIR" | awk '{print $1}')"
 
-    cat > "$deb_root/DEBIAN/control" <<EOF
+        cat > "$deb_root/DEBIAN/control" <<EOF
 Package: $APP_NAME
 Version: $APP_VERSION-$APP_RELEASE
 Section: utils
 Priority: optional
 Architecture: all
+Installed-Size: $installed_size
 Maintainer: $MAINTAINER
 Homepage: $HOMEPAGE
 Depends: python3, python3-tk, pkexec | policykit-1, systemd, libx11-6, xwayland | xserver-xorg-core
@@ -97,29 +98,66 @@ Description: $DESCRIPTION
  A Tkinter desktop GUI for creating, editing, inspecting, and managing
  systemd .service and .timer units with PolicyKit privilege elevation.
 EOF
+        chmod 0644 "$deb_root/DEBIAN/control"
 
-    local out_deb="$OUT_DIR/${APP_NAME}_${APP_VERSION}-${APP_RELEASE}_all.deb"
-    dpkg-deb --root-owner-group --build "$deb_root" "$out_deb"
-    echo "[OK] Built DEB: $out_deb"
+        local out_deb="$OUT_DIR/${APP_NAME}_${APP_VERSION}-${APP_RELEASE}_all.deb"
+        dpkg-deb --root-owner-group --build "$deb_root" "$out_deb"
+        echo "[OK] Built DEB: $out_deb"
+        return 0
+    fi
+
+    if command -v nfpm >/dev/null 2>&1; then
+        local nfpm_cfg="$BUILD_ROOT/nfpm-deb.yaml"
+        cat > "$nfpm_cfg" <<EOF
+name: "$APP_NAME"
+arch: "all"
+platform: "linux"
+version: "$APP_VERSION"
+release: "$APP_RELEASE"
+maintainer: "$MAINTAINER"
+description: "$DESCRIPTION"
+homepage: "$HOMEPAGE"
+license: "MIT"
+depends:
+  - python3
+  - python3-tk
+  - pkexec | policykit-1
+  - systemd
+  - libx11-6
+  - xwayland | xserver-xorg-core
+contents:
+  - src: "$STAGE_DIR/opt/$APP_NAME"
+    dst: "/opt/$APP_NAME"
+  - src: "$STAGE_DIR/usr/bin/$APP_NAME"
+    dst: "/usr/bin/$APP_NAME"
+  - src: "$STAGE_DIR/usr/share/applications/$APP_NAME.desktop"
+    dst: "/usr/share/applications/$APP_NAME.desktop"
+EOF
+        nfpm package --packager deb --config "$nfpm_cfg" --target "$OUT_DIR/"
+        echo "[OK] Built DEB via nfpm in: $OUT_DIR"
+        return 0
+    fi
+
+    echo "[SKIP] .deb: requires 'dpkg-deb' or 'nfpm'."
+    return 1
 }
 
 # ------------------------------------------------------------------------------
 # 3. Build .rpm (Fedora / RHEL / Rocky / Alma / openSUSE)
 # ------------------------------------------------------------------------------
 build_rpm() {
-    if ! command -v rpmbuild >/dev/null 2>&1; then
-        echo "[SKIP] .rpm: 'rpmbuild' not found."
-        return 1
-    fi
+    if command -v rpmbuild >/dev/null 2>&1; then
+        local rpm_top="$BUILD_ROOT/rpmbuild"
+        mkdir -p "$rpm_top"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 
-    local rpm_top="$BUILD_ROOT/rpmbuild"
-    mkdir -p "$rpm_top"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+        local tarball="$rpm_top/SOURCES/${APP_NAME}-${APP_VERSION}.tar.gz"
+        tar -czf "$tarball" -C "$STAGE_DIR" .
 
-    local tarball="$rpm_top/SOURCES/${APP_NAME}-${APP_VERSION}.tar.gz"
-    tar -czf "$tarball" -C "$STAGE_DIR" .
+        local spec_date
+        spec_date="$(LC_ALL=C date "+%a %b %d %Y")"
 
-    local spec_file="$rpm_top/SPECS/${APP_NAME}.spec"
-    cat > "$spec_file" <<EOF
+        local spec_file="$rpm_top/SPECS/${APP_NAME}.spec"
+        cat > "$spec_file" <<EOF
 Name:           $APP_NAME
 Version:        $APP_VERSION
 Release:        $APP_RELEASE%{?dist}
@@ -132,8 +170,8 @@ Requires:       python3
 Requires:       (python3-tkinter or python3-tk)
 Requires:       polkit
 Requires:       systemd
-Requires:       libX11
-Requires:       (xorg-x11-server-Xwayland or xwayland or xorg-x11-server-Xorg)
+Requires:       (libX11 or libX11-6)
+Requires:       (xorg-x11-server-Xwayland or xwayland or xorg-x11-server-Xorg or xorg-x11-server)
 
 %description
 A Tkinter desktop GUI for creating, editing, inspecting, and managing
@@ -153,13 +191,50 @@ cp -a opt usr %{buildroot}/
 /opt/$APP_NAME
 
 %changelog
-* $(date "+%a %b %d %Y") $MAINTAINER - $APP_VERSION-$APP_RELEASE
+* $spec_date $MAINTAINER - $APP_VERSION-$APP_RELEASE
 - Initial package build
 EOF
 
-    rpmbuild --define "_topdir $rpm_top" -bb "$spec_file"
-    find "$rpm_top/RPMS" -name "*.rpm" -exec cp -f {} "$OUT_DIR/" \;
-    echo "[OK] Built RPM in: $OUT_DIR"
+        rpmbuild --define "_topdir $rpm_top" -bb "$spec_file"
+        find "$rpm_top/RPMS" -name "*.rpm" -exec cp -f {} "$OUT_DIR/" \;
+        echo "[OK] Built RPM in: $OUT_DIR"
+        return 0
+    fi
+
+    if command -v nfpm >/dev/null 2>&1; then
+        local nfpm_cfg="$BUILD_ROOT/nfpm-rpm.yaml"
+        cat > "$nfpm_cfg" <<EOF
+name: "$APP_NAME"
+arch: "all"
+platform: "linux"
+version: "$APP_VERSION"
+release: "$APP_RELEASE"
+maintainer: "$MAINTAINER"
+description: "$DESCRIPTION"
+homepage: "$HOMEPAGE"
+license: "MIT"
+depends:
+  - python3
+  - (python3-tkinter or python3-tk)
+  - polkit
+  - systemd
+  - (libX11 or libX11-6)
+  - (xorg-x11-server-Xwayland or xwayland or xorg-x11-server-Xorg or xorg-x11-server)
+contents:
+  - src: "$STAGE_DIR/opt/$APP_NAME"
+    dst: "/opt/$APP_NAME"
+  - src: "$STAGE_DIR/usr/bin/$APP_NAME"
+    dst: "/usr/bin/$APP_NAME"
+  - src: "$STAGE_DIR/usr/share/applications/$APP_NAME.desktop"
+    dst: "/usr/share/applications/$APP_NAME.desktop"
+EOF
+        nfpm package --packager rpm --config "$nfpm_cfg" --target "$OUT_DIR/"
+        echo "[OK] Built RPM via nfpm in: $OUT_DIR"
+        return 0
+    fi
+
+    echo "[SKIP] .rpm: requires 'rpmbuild' or 'nfpm'."
+    return 1
 }
 
 # ------------------------------------------------------------------------------
@@ -179,7 +254,8 @@ pkgdesc="$DESCRIPTION"
 arch=('any')
 url="$HOMEPAGE"
 license=('MIT')
-depends=('python' 'tk' 'polkit' 'systemd' 'libx11' 'xorg-xwayland')
+depends=('python' 'tk' 'polkit' 'systemd')
+optdepends=('xorg-xwayland: X11 compatibility for Wayland sessions')
 source=('src.tar.gz')
 sha256sums=('SKIP')
 
@@ -210,8 +286,6 @@ depends:
   - tk
   - polkit
   - systemd
-  - libx11
-  - xorg-xwayland
 contents:
   - src: "$STAGE_DIR/opt/$APP_NAME"
     dst: "/opt/$APP_NAME"
