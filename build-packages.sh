@@ -168,6 +168,7 @@ Summary:        $DESCRIPTION
 License:        MIT
 URL:            $HOMEPAGE
 BuildArch:      noarch
+Source0:        %{name}-%{version}.tar.gz
 
 Requires:       python3
 Requires:       (python3-tkinter or python3-tk)
@@ -267,7 +268,7 @@ package() {
     cp -a "\$srcdir/usr" "\$pkgdir/"
 }
 EOF
-        (cd "$arch_dir" && PKGDEST="$OUT_DIR" makepkg -f --noconfirm)
+        (cd "$arch_dir" && PKGDEST="$OUT_DIR" makepkg -f -d --noconfirm)
         echo "[OK] Built Arch package in: $OUT_DIR"
         return 0
     fi
