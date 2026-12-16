@@ -1,0 +1,110 @@
+name: Build and Test Packages
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  build-deb:
+    name: Debian / Ubuntu (.deb)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build .deb package
+        run: bash build-packages.sh
+
+      - name: Test .deb installation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./dist/*.deb
+          test -x /usr/bin/systemd-gui
+          python3 -m py_compile /opt/systemd-gui/main.py
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-deb
+          path: dist/*.deb
+
+  build-rpm-fedora:
+    name: Fedora (.rpm)
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: dnf install -y rpm-build tar findutils
+
+      - name: Build .rpm package
+        run: bash build-packages.sh
+
+      - name: Test .rpm installation
+        run: |
+          dnf install -y ./dist/*.rpm
+          test -x /usr/bin/systemd-gui
+          python3 -m py_compile /opt/systemd-gui/main.py
+
+      - name: Upload .rpm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-rpm-fedora
+          path: dist/*.rpm
+
+  build-rpm-opensuse:
+    name: openSUSE (.rpm)
+    runs-on: ubuntu-latest
+    container:
+      image: opensuse/tumbleweed
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: zypper --non-interactive install rpm-build tar findutils
+
+      - name: Build .rpm package
+        run: bash build-packages.sh
+
+      - name: Test .rpm installation
+        run: |
+          zypper --non-interactive install --allow-unsigned-rpm ./dist/*.rpm
+          test -x /usr/bin/systemd-gui
+          python3 -m py_compile /opt/systemd-gui/main.py
+
+  build-arch:
+    name: Arch Linux (.pkg.tar.zst)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools and prepare non-root builder
+        run: |
+          pacman -Syu --noconfirm base-devel
+          useradd -m builder
+          chown -R builder:builder .
+
+      - name: Build Arch package
+        run: su builder -c "bash build-packages.sh"
+
+      - name: Test Arch package installation
+        run: |
+          pacman -U --noconfirm ./dist/*.pkg.tar.zst
+          test -x /usr/bin/systemd-gui
+          python3 -m py_compile /opt/systemd-gui/main.py
+
+      - name: Upload Arch artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-arch
+          path: dist/*.pkg.tar.zst
