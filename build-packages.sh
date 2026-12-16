@@ -5,6 +5,7 @@ set -euo pipefail
 # build-packages.sh
 # Builds .deb (Debian/Ubuntu/Mint), .rpm (Fedora/RHEL/openSUSE), and
 # .pkg.tar.zst (Arch) packages for systemd-gui.
+# Usage: ./build-packages.sh [--all | --deb | --rpm | --arch]
 # ==============================================================================
 
 APP_NAME="systemd-gui"
@@ -13,6 +14,8 @@ APP_RELEASE="${APP_RELEASE:-1}"
 MAINTAINER="${MAINTAINER:-abdelrahimpc-pixel <abdelrahimpc-pixel@users.noreply.github.com>}"
 DESCRIPTION="Simple GUI manager for systemd services and timers"
 HOMEPAGE="${HOMEPAGE:-https://github.com/abdelrahimpc-pixel/systemd-simple-manager-GUI-}"
+
+TARGET="${1:---all}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="${SRC_DIR:-$SCRIPT_DIR}"
@@ -138,7 +141,7 @@ EOF
         return 0
     fi
 
-    echo "[SKIP] .deb: requires 'dpkg-deb' or 'nfpm'."
+    echo "[SKIP] .deb: requires 'dpkg-deb' or 'nfpm'." >&2
     return 1
 }
 
@@ -233,7 +236,7 @@ EOF
         return 0
     fi
 
-    echo "[SKIP] .rpm: requires 'rpmbuild' or 'nfpm'."
+    echo "[SKIP] .rpm: requires 'rpmbuild' or 'nfpm'." >&2
     return 1
 }
 
@@ -299,25 +302,48 @@ EOF
         return 0
     fi
 
-    echo "[SKIP] Arch: requires 'makepkg' (non-root) or 'nfpm'."
+    echo "[SKIP] Arch: requires 'makepkg' (non-root) or 'nfpm'." >&2
     return 1
 }
 
 # ------------------------------------------------------------------------------
-# 5. Execute all builds
+# 5. Execute requested build(s)
 # ------------------------------------------------------------------------------
-echo "Building packages for $APP_NAME v$APP_VERSION-$APP_RELEASE..."
-status=0
-build_deb  || status=1
-build_rpm  || status=1
-build_arch || status=1
+echo "Building packages for $APP_NAME v$APP_VERSION-$APP_RELEASE ($TARGET)..."
+
+case "$TARGET" in
+    --deb)
+        build_deb
+        ;;
+    --rpm)
+        build_rpm
+        ;;
+    --arch)
+        build_arch
+        ;;
+    --all)
+        built=0
+        skipped=0
+        if build_deb; then built=$((built + 1)); else skipped=$((skipped + 1)); fi
+        if build_rpm; then built=$((built + 1)); else skipped=$((skipped + 1)); fi
+        if build_arch; then built=$((built + 1)); else skipped=$((skipped + 1)); fi
+
+        if [[ "$built" -eq 0 ]]; then
+            echo "Error: No packages were built." >&2
+            exit 1
+        fi
+        if [[ "$skipped" -ne 0 ]]; then
+            echo ""
+            echo "Note: Some formats were skipped because their native build tools are not installed on this host."
+            echo "To build all 3 formats on any single machine, install 'nfpm' (or run inside Docker/CI)."
+        fi
+        ;;
+    *)
+        echo "Usage: $0 [--all | --deb | --rpm | --arch]" >&2
+        exit 1
+        ;;
+esac
 
 echo ""
 echo "Output directory: $OUT_DIR"
-ls -lh "$OUT_DIR" || true
-
-if [[ "$status" -ne 0 ]]; then
-    echo ""
-    echo "Note: Some formats were skipped because their native build tools are not installed on this host."
-    echo "To build all 3 formats on any single machine, install 'nfpm' (or run inside Docker/CI)."
-fi
+ls -lh "$OUT_DIR"

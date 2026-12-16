@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build .deb package
-        run: bash build-packages.sh
+        run: bash build-packages.sh --deb
 
       - name: Test .deb installation
         run: |
@@ -41,10 +41,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install build tools
-        run: dnf install -y rpm-build tar findutils
+        run: dnf install -y rpm-build tar gzip findutils
 
       - name: Build .rpm package
-        run: bash build-packages.sh
+        run: bash build-packages.sh --rpm
 
       - name: Test .rpm installation
         run: |
@@ -68,10 +68,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install build tools
-        run: zypper --non-interactive install rpm-build tar findutils
+        run: zypper --non-interactive install rpm-build tar gzip findutils
 
       - name: Build .rpm package
-        run: bash build-packages.sh
+        run: bash build-packages.sh --rpm
 
       - name: Test .rpm installation
         run: |
@@ -95,7 +95,7 @@ jobs:
           chown -R builder:builder .
 
       - name: Build Arch package
-        run: su builder -c "bash build-packages.sh"
+        run: su builder -c "bash build-packages.sh --arch"
 
       - name: Test Arch package installation
         run: |
