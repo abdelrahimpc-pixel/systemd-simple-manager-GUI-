@@ -25,19 +25,21 @@ A lightweight desktop GUI built with Python and Tkinter for managing `systemd` s
 
 - **Responsive Interface**: Runs system commands asynchronously in the background so the UI stays responsive.
 
+- **Dark & Light Themes**: Toggle between light and dark modes directly from the main toolbar.
+
 ## Screenshots
 
 ### Main Window & Live Logs
 
-<img src="assete/main.png"  width="800">
+<img src="assets/main.png"  width="800">
 
 ### Create Service & Timer (Dark Mode)
 
-<img src="assete/new_service.png"  width="800">
+<img src="assets/new_service.png"  width="800">
 
 ### Manual Raw Text Editor
 
-<img src="assete/Manual_editing.png"  width="800">
+<img src="assets/Manual_editing.png"  width="800">
 
 ## Requirements
 
@@ -51,55 +53,98 @@ A lightweight desktop GUI built with Python and Tkinter for managing `systemd` s
 
 No external Python packages are required; the application relies solely on the Python standard library.
 
-## Installation & Usage
+## Installation
+
+### Option 1: Pre-built Packages (Recommended)
+
+Download the matching package for your distribution from the Releases page (or from the latest successful **GitHub Actions** workflow artifacts), then install it:
+
+- **Debian / Ubuntu / Linux Mint / Pop!\_OS (`.deb`):**
+
+  ```
+  sudo apt install ./systemd-gui_*.deb
+
+  ```
+
+- **Fedora / RHEL / Rocky / Alma (`.rpm`):**
+
+  ```
+  sudo dnf install ./systemd-gui-*.rpm
+
+  ```
+
+- **openSUSE (`.rpm`):**
+
+  ```
+  sudo zypper install --allow-unsigned-rpm ./systemd-gui-*.rpm
+
+  ```
+
+- **Arch Linux / EndeavourOS / Manjaro (`.pkg.tar.zst`):**
+
+  ```
+  sudo pacman -U ./systemd-gui-*.pkg.tar.zst
+
+  ```
+
+After installation, launch **Systemd Simple Manager** from your application menu or run:
+
+```
+systemd-gui
+
+```
+
+### Option 2: Run from Source
 
 1. Clone the repository:
 
-```
-git clone https://github.com/abdelrahimpc-pixel/systemd-simple-manager-GUI-.git
-cd systemd-simple-manager-GUI-
+   ```
+   git clone https://github.com/abdelrahimpc-pixel/systemd-simple-manager-GUI-.git
+   cd systemd-simple-manager-GUI-
 
-```
+   ```
 
 2. Ensure Tkinter is installed on your system:
+   - **Debian / Ubuntu:** `sudo apt install python3-tk`
 
-- **Debian / Ubuntu:**
+   - **Fedora:** `sudo dnf install python3-tkinter`
 
-  ```
-  sudo apt install python3-tk
-
-  ```
-
-- **Fedora:**
-
-  ```
-  sudo dnf install python3-tkinter
-
-  ```
-
-- **Arch Linux:**
-
-  ```
-  sudo pacman -S tk
-
-  ```
+   - **Arch Linux:** `sudo pacman -S tk`
 
 3. Run the application:
 
-```
-python3 main.py
+   ```
+   python3 main.py
+
+   ```
+
+## Building Packages Locally
+
+Use `build-packages.sh` to build `.deb`, `.rpm`, or Arch packages from the repository:
 
 ```
+chmod +x build-packages.sh
+./build-packages.sh --all   # Builds every format supported by installed tools (or nfpm)
+./build-packages.sh --deb   # Build .deb only
+./build-packages.sh --rpm   # Build .rpm only
+./build-packages.sh --arch  # Build .pkg.tar.zst only
+
+```
+
+Packages are saved in the `dist/` directory. GitHub Actions automatically builds and tests package installation across **Ubuntu**, **Fedora**, **openSUSE Leap**, and **Arch Linux** on every push.
 
 ## Project Structure
 
-| Path      | Responsibility                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------ |
-| `main.py` | Application entry point and `python3-tk` availability check                                                        |
-| `core/`   | `systemd` CLI wrappers, distro compatibility, unit file parsing/validation, and `pkexec` privilege handling        |
-| `gui/`    | Tkinter main application window, theming, views (table, split editor, wizard, details, import dialog), and widgets |
-| `utils/`  | Asynchronous background runner and input validators                                                                |
-| `LICENSE` | MIT License                                                                                                        |
+| Path                          | Responsibility                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `main.py`                     | Application entry point and `python3-tk` availability check                                                        |
+| `core/`                       | `systemd` CLI wrappers, distro compatibility, unit file parsing/validation, and `pkexec` privilege handling        |
+| `gui/`                        | Tkinter main application window, theming, views (table, split editor, wizard, details, import dialog), and widgets |
+| `utils/`                      | Asynchronous background runner and input validators                                                                |
+| `build-packages.sh`           | Cross-distro package builder (`.deb`, `.rpm`, `.pkg.tar.zst`)                                                      |
+| `.github/workflows/build.yml` | CI workflow to build and test packages on Ubuntu, Fedora, openSUSE, and Arch                                       |
+| `assete/`                     | Application screenshots                                                                                            |
+| `LICENSE`                     | MIT License                                                                                                        |
 
 ## License
 
