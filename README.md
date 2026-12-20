@@ -146,6 +146,8 @@ Packages are saved in the `dist/` directory. GitHub Actions automatically builds
 | `assete/`                     | Application screenshots                                                                                            |
 | `LICENSE`                     | MIT License                                                                                                        |
 
+**Note:** Most of the code and content in this repository was generated with the assistance of AI. and reviewed/tested by the author
+
 ## License
 
 This project is licensed under the MIT License. See the `LICENSE` file for details.
